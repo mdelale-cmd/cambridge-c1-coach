@@ -88,6 +88,8 @@
       if (!plan2.units.length) { cta.appendChild(h('p', { class: 'mut small' }, 'Contenu en cours de chargement.')); }
       if (!S.diag.done) cta.appendChild(h('p', { class: 'mut small' }, ''));
     }
+    var pc = C.WS && C.WS.pendingCard ? C.WS.pendingCard() : null;
+    if (pc) main.appendChild(pc);
     main.appendChild(cta);
 
     /* Série et semaine */
@@ -148,7 +150,11 @@
   }
   function compRow(cid, c) {
     var pos = function (v) { return U.clamp((v - 142) / (210 - 142), 0, 1) * 100; };
-    var note = (cid === 'W' || cid === 'S') ? (c.measured ? 'auto-évaluation' : 'pas encore mesuré') : (c.mock ? 'mock inclus' : '');
+    var note = c.mock ? 'mock inclus' : '';
+    if (cid === 'W' || cid === 'S') {
+      var lst = (cid === 'W' ? E.S.writing : E.S.speaking).slice(-3), nAi = lst.filter(function (r) { return r.src === 'ai'; }).length;
+      note = !c.measured ? 'pas encore mesuré' : (nAi === lst.length ? 'corrigé par Claude' : (nAi ? 'Claude + auto-évaluation' : 'auto-évaluation'));
+    }
     return h('div', { class: 'comp' },
       h('div', { class: 'row between' }, h('span', null, C.components[cid].name), h('b', { class: 'num' }, Math.round(c.scale))),
       h('div', { class: 'cbar' },
@@ -194,7 +200,7 @@
     main.appendChild(top);
     if (p.enough) {
       main.appendChild(h('section', { class: 'card' }, kicker('Par épreuve (20 % chacune)'), ['R', 'U', 'W', 'L', 'S'].map(function (cid) { return compRow(cid, p.comps[cid]); }),
-        h('p', { class: 'mut small' }, 'Writing et Speaking reposent sur tes auto-évaluations, corrigées à la baisse. Plus tu fais évaluer par un adulte ou une IA, plus ce chiffre devient fiable.')));
+        h('p', { class: 'mut small' }, 'Writing et Speaking reposent sur tes 3 derniers bilans. Les bilans de Claude comptent presque tels quels, tes auto-évaluations sont corrigées à la baisse : fais-toi corriger par Claude pour un chiffre fiable.')));
       var weak = E.weak().filter(function (w) { return w.pot > 0.01; }).slice(0, 6);
       var wl = h('section', { class: 'card' }, kicker('Axes de progrès'));
       weak.forEach(function (w) {
@@ -276,8 +282,8 @@
       trainRow('Mini-mock Use of English', 'Parties 2, 3 et 4 · 22 min · converti en note', function () { startPlan(E.buildMock('uoe')); }),
       trainRow('Mock Reading', 'Parties 1, 5, 7, 8 · ≈ 25 min', function () { startPlan(E.buildMock('reading')); }),
       trainRow('Mock Listening', 'Parties 1, 2, 3 · ≈ 20 min', function () { startPlan(E.buildMock('listening')); }),
-      trainRow('Atelier d\'écriture', 'Essay, email, proposal, report ou review', function () { C.WS.pickWriting(); }),
-      trainRow('Entraînement oral', 'Parties 1 à 4 avec minuteur et grille', function () { C.WS.pickSpeaking(); })));
+      trainRow('Atelier d\'écriture', 'Texte noté par Claude : critères, erreurs, réécritures', function () { C.WS.pickWriting(); }),
+      trainRow('Entraînement oral', 'Parties 1 à 4 avec Claude en mode vocal', function () { C.WS.pickSpeaking(); })));
     var parts = h('section', { class: 'card' }, kicker('Par partie de l\'examen'));
     PARTS.forEach(function (pid) {
       var P = C.parts[pid], tasks = (C.tasks || []).concat(C.minis || []).filter(function (t) { return E.PARTOF[t.kind] === pid; });

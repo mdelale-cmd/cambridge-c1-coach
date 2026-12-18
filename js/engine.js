@@ -26,7 +26,7 @@
       v: 1, created: U.today(),
       settings: { examDate: EXAM_DEFAULT, goalMin: 17, name: 'Charles', remind: '18:30', newCards: 4 },
       skills: {}, srs: {}, seen: {}, days: {}, sessions: [], mocks: [], writing: [], speaking: [],
-      diag: { done: false, stage: 0 }, hist: [], flags: [], xp: 0, lastKind: {}, cardsDone: 0, best: 0, alt: {}, welcomed: false
+      diag: { done: false, stage: 0 }, hist: [], flags: [], xp: 0, lastKind: {}, cardsDone: 0, best: 0, alt: {}, welcomed: false, pending: null
     };
   };
   E.load = function () {
@@ -230,7 +230,7 @@
   function lastBand(list, crit) {
     var rows = list.slice(-3), sum = 0, n = 0;
     rows.forEach(function (r) {
-      var shift = r.src === 'self' ? -0.4 : 0;
+      var shift = r.src === 'self' ? -0.4 : (r.src === 'ai' ? -0.2 : 0);
       var vals = crit.map(function (c) { return r.b[c]; }).filter(function (v) { return v != null; });
       if (!vals.length) return;
       sum += vals.reduce(function (a, b) { return a + b; }, 0) / vals.length + shift; n++;
@@ -558,6 +558,12 @@
   E.logSpeaking = function (row) {
     E.S.speaking.push(row); if (E.S.speaking.length > 60) E.S.speaking.shift();
     var r = E.dayRec(); r.sec += row.sec || 0; E.addXP(15); E.snapshot(); E.save();
+  };
+  /* Bilan rédigé par Claude : on enregistre les notes et on fait baisser (ou monter) les compétences citées */
+  E.logReview = function (kind, row) {
+    (row.ko || []).forEach(function (id) { E.observe(id, 3, 0.03, false, 0.8); });
+    (row.ok || []).forEach(function (id) { E.observe(id, 3, 0.03, true, 0.4); });
+    if (kind === 'W') E.logWriting(row); else E.logSpeaking(row);
   };
   E.flagItem = function (id, note) {
     if (!E.S.flags.some(function (f) { return f.id === id; })) E.S.flags.push({ id: id, note: note || '', d: U.today() });

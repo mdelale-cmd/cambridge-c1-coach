@@ -95,7 +95,7 @@
     var done = {}; E.S.writing.forEach(function (w) { done[w.id] = (done[w.id] || 0) + 1; });
     var dlg;
     var names = { essay: 'Essay (Part 1)', letter: 'Letter', email: 'Email', proposal: 'Proposal', report: 'Report', review: 'Review' };
-    body.appendChild(h('p', { class: 'mut small' }, 'Texte de 220 à 260 mots, 45 minutes. Écris sans aide, puis relis les remarques et note-toi honnêtement.'));
+    body.appendChild(h('p', { class: 'mut small' }, 'Texte de 220 à 260 mots, 45 minutes. Écris sans aide, puis fais-le corriger par Claude : notes par critère, erreurs, réécritures.'));
     prompts.forEach(function (p) {
       body.appendChild(h('div', { class: 'trow', onclick: function () { dlg.remove(); WS.write(p); } },
         h('div', { class: 'grow' }, h('div', null, p.title), h('div', { class: 'mut small' }, (names[p.type] || p.type) + (done[p.id] ? ' · fait ' + done[p.id] + ' fois' : ''))),
@@ -135,11 +135,18 @@
       U.clear(stage);
       stage.appendChild(h('div', { class: 'card' }, h('div', { class: 'kicker' }, 'Analyse automatique'), h('p', { class: 'mut small' }, 'Elle repère des signaux de forme, pas la qualité réelle de ton texte. Elle ne remplace pas un lecteur.'),
         res.map(function (r) { return h('div', { class: 'ana ' + r.l }, h('i'), h('span', null, r.t)); })));
-      var buttons = h('div', { class: 'card' }, h('div', { class: 'kicker' }, 'Fais relire ton texte'),
-        h('p', { class: 'mut small' }, 'Le plus utile : un adulte anglophone, ou le correcteur gratuit de Cambridge. Tu peux aussi copier une consigne toute prête à coller dans un assistant IA.'),
-        h('div', { class: 'row gap wrap' },
-          h('button', { type: 'button', class: 'btn', onclick: function () { copyPrompt(p, text); } }, 'Copier la demande de correction'),
-          h('a', { class: 'btn', href: 'https://writeandimprove.com/', target: '_blank', rel: 'noopener' }, 'Write & Improve')));
+      var pend = function () {
+        var o2 = { t: 'W', id: p.id, part: p.part, type: p.type, title: p.title, words: U.words(text), sec: sec, d: U.today(), prompt: writingPrompt(p, text, sec) };
+        return o2;
+      };
+      var buttons = h('div', { class: 'card' }, h('div', { class: 'kicker' }, 'Correction par Claude'),
+        h('p', { class: 'mut small' }, 'Une vraie correction d\'examinateur avec ton abonnement Claude : une note par critère Cambridge, tes erreurs les plus coûteuses et des phrases réécrites. Ton bilan nourrit ensuite tes axes de progrès.'),
+        claudeSteps(pend, [
+          'Copie la demande (elle contient ton texte).',
+          'Ouvre Claude, colle-la, envoie.',
+          'Reviens ici et colle sa réponse complète.'
+        ], function () { close(o, function () { WS.importBilan(); }); }),
+        h('a', { class: 'link', href: 'https://writeandimprove.com/', target: '_blank', rel: 'noopener' }, 'Autre avis gratuit : Write & Improve (Cambridge)'));
       stage.appendChild(buttons);
       if (p.model) {
         var mbox = h('div', { class: 'card hidden' }, h('div', { class: 'kicker' }, 'Texte modèle · ' + U.words(p.model) + ' mots'), p.model.split(/\n\n+/).map(function (x) { return h('p', { class: 'serif' }, x); }),
@@ -147,7 +154,7 @@
         stage.appendChild(h('div', { class: 'actbar' }, h('button', { type: 'button', class: 'btn block', onclick: function (ev) { mbox.classList.remove('hidden'); ev.target.remove(); mbox.scrollIntoView({ behavior: 'smooth' }); } }, 'Voir un texte modèle (après avoir écrit)')));
         stage.appendChild(mbox);
       }
-      var rate = h('div', { class: 'card' }, h('div', { class: 'kicker' }, 'Auto-évaluation (0 à 5)'), h('p', { class: 'mut small' }, 'Sois dur : l\'appli corrige à la baisse les notes auto-attribuées, mais plus tu es honnête, plus ta prédiction est juste.'));
+      var rate = h('div', { class: 'card' }, h('div', { class: 'kicker' }, 'Sans Claude : auto-évaluation (0 à 5)'), h('p', { class: 'mut small' }, 'Moins fiable qu\'une correction. Sois dur : l\'appli corrige à la baisse les notes auto-attribuées.'));
       var saveBtn;
       CRIT.forEach(function (c) { rate.appendChild(ratingRow(c, band, function () { saveBtn.disabled = Object.keys(band).length < 4; })); });
       saveBtn = h('button', { type: 'button', class: 'btn primary block', disabled: true, onclick: function () {
@@ -179,11 +186,185 @@
     function fallback() { var t = h('textarea', { style: { position: 'fixed', opacity: 0 } }, txt); document.body.appendChild(t); t.select(); try { document.execCommand('copy'); Run.toast(okMsg); } catch (e) { Run.toast('Copie impossible'); } t.remove(); }
     try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { Run.toast(okMsg); }, fallback); else fallback(); } catch (e) { fallback(); }
   }
-  function copyPrompt(p, text) {
-    var msg = 'Tu es examinateur Cambridge C1 Advanced (Writing). Voici la consigne puis mon texte (' + U.words(text) + ' mots).\n\nCONSIGNE :\n' + p.task + (p.points ? '\n' + p.points.join('\n') : '') + (p.opinions ? '\n' + p.opinions.join('\n') : '') + '\n\nMON TEXTE :\n' + text +
-      '\n\nDonne-moi, en français :\n1. Une note de 0 à 5 pour chaque critère officiel (Content, Communicative Achievement, Organisation, Language), avec une phrase de justification chacun.\n2. Les 5 erreurs les plus importantes, avec la correction et la règle.\n3. Trois phrases à réécrire à un niveau plus avancé (garde mon idée).\n4. Une estimation honnête : ce texte vaut-il C1 (180) ?\nSois exigeant, sans flatterie.';
-    copyToClipboard(msg, 'Demande copiée : colle-la dans un assistant.');
+  /* ---------- Correction par Claude : demande, lecture du bilan ---------- */
+  var CLAUDE_URL = 'https://claude.ai/new';
+  function skillCodes() {
+    return C.skills.filter(function (s) { return s.area === 'G' || s.area === 'V'; }).map(function (s) { return s.id + ' ' + s.en; }).join(' ; ');
   }
+  function writingPrompt(p, text, sec) {
+    var L = [];
+    L.push('Tu es examinateur Cambridge C1 Advanced (Writing), strict et précis. Corrige le texte d\'un lycéen français de 16 ans qui vise le grade A. Pas de flatterie : une note juste vaut mieux qu\'une note agréable.');
+    L.push('SUJET (Part ' + p.part + ', ' + p.type + ') :\n' + p.task + (p.points ? '\n' + p.points.join('\n') : '') + (p.opinions ? '\n' + p.opinions.join('\n') : ''));
+    L.push('MON TEXTE (' + U.words(text) + ' mots, écrit en ' + Math.max(1, Math.round(sec / 60)) + ' min) :\n=== DÉBUT DU TEXTE ===\n' + text.trim() + '\n=== FIN DU TEXTE ===');
+    L.push('Réponds en français (les phrases d\'exemple et corrigées en anglais), dans cet ordre, court et dense :\n' +
+      '1. NOTES de 0 à 5, par demi-points (échelle Cambridge : 3 = niveau C1 satisfaisant, 5 = nettement au-dessus) pour Content, Communicative Achievement, Organisation, Language. Une phrase de justification par critère.\n' +
+      '2. LES 6 ERREURS LES PLUS COÛTEUSES : ma phrase, la correction, la règle en une ligne.\n' +
+      '3. TROIS PHRASES À RÉÉCRIRE à un niveau plus avancé (même idée), avec ce qui change.\n' +
+      '4. VERDICT : ce texte atteindrait-il 180 (C1) ? 193 et plus (grade B) ? Quelle est la première chose à changer ?\n' +
+      '5. Termine par une dernière ligne, seule, au format exact ci-dessous (une seule ligne, rien après) :');
+    L.push('C1COACH {"t":"W","id":"' + p.id + '","b":{"WC":0,"WA":0,"WO":0,"WL":0},"ko":[],"ok":[],"note":""}');
+    L.push('Dans cette ligne : b = tes notes (WC Content, WA Communicative Achievement, WO Organisation, WL Language) ; ko = codes des points de grammaire ou de vocabulaire où j\'ai fait des fautes ; ok = points bien maîtrisés (3 au maximum) ; note = ma priorité en une phrase, en français. Codes autorisés : ' + skillCodes() + '.');
+    return L.join('\n\n');
+  }
+  function speakingPrompt(sp, item) {
+    var L = [];
+    L.push('Tu es examinateur Cambridge C1 Advanced (Speaking). On fait un entraînement ORAL en anglais, à voix haute (ou dicté au clavier). Je suis un lycéen français de 16 ans qui vise le grade A.');
+    L.push('PENDANT L\'EXERCICE : parle uniquement en anglais, par tours très courts (une ou deux phrases), avec le ton neutre d\'un examinateur. Ne me corrige pas, ne me félicite pas, ne commente pas, n\'énumère pas de listes à voix haute : fais avancer l\'épreuve comme un vrai examinateur. Attends que je réponde.');
+    var part;
+    if (sp.kind === 'qs' && sp.n === 1) {
+      part = 'PART 1 (interview, 2 minutes). Pose-moi ces questions une par une, et relance si ma réponse est trop courte :\n- ' + (item.qs || []).join('\n- ');
+    } else if (sp.kind === 'qs') {
+      part = 'PART 4 (discussion, 4 minutes). Pose-moi ces questions une par une, avec des relances naturelles (Why? Could you give an example? Do you think everybody would agree?) et ajoute 2 questions de ton cru sur le même thème :\n- ' + (item.qs || []).join('\n- ');
+    } else if (sp.kind === 'photos') {
+      part = 'PART 2 (long turn). Décris-moi à l\'oral deux photos, puis pose-moi la question. Photo 1 : ' + (item.photos || [])[0] + ' Photo 2 : ' + (item.photos || [])[1] + '\nQuestion : ' + item.q + '\nJe parle une minute sans interruption. Ensuite, pose-moi cette question courte, que je traite en 30 secondes : ' + (item.q2 || 'Which of these would you prefer? Why?');
+    } else {
+      part = 'PART 3 (collaborative task, 4 minutes). Tu joues mon partenaire de discussion (le candidat B), en même temps que l\'examinateur. Lance la discussion avec cette consigne : ' + item.prompt + '\nIdées à discuter : ' + (item.opts || []).join(' / ') + '.\nDiscute avec moi pendant 2 minutes : donne tes propres opinions, réagis à ce que je dis, relance-moi, sois parfois en désaccord, sans mener toute la discussion. Ensuite, pendant 1 minute, demande-nous de décider : ' + (item.decide || 'Which one would be the best, in your opinion? Decide together.');
+    }
+    L.push(part);
+    L.push('QUAND JE DIS « bilan » : arrête l\'exercice et réponds par écrit, en FRANÇAIS (exemples en anglais), sans lire ce bilan à voix haute :\n' +
+      '1. NOTES de 0 à 5, par demi-points (3 = niveau C1 satisfaisant, 5 = nettement au-dessus) pour Grammar and Vocabulary, Discourse Management, Interactive Communication, avec une phrase de justification chacune. Ne note pas la prononciation : je la note moi-même.\n' +
+      '2. MES 5 ERREURS DE LANGUE LES PLUS FRÉQUENTES : ce que j\'ai dit, la correction, la règle.\n' +
+      '3. TROIS FORMULATIONS PLUS AVANCÉES que j\'aurais pu employer.\n' +
+      '4. La première chose à changer.\n' +
+      '5. Termine par une dernière ligne, seule, au format exact ci-dessous (une seule ligne, rien après) :');
+    L.push('C1COACH {"t":"S","id":"' + item.id + '","b":{"SG":0,"SD":0,"SI":0},"ko":[],"ok":[],"note":""}');
+    L.push('Dans cette ligne : b = tes notes (SG Grammar and Vocabulary, SD Discourse Management, SI Interactive Communication) ; ko = codes des points de grammaire ou de vocabulaire où j\'ai fait des fautes ; ok = points bien maîtrisés (3 au maximum) ; note = ma priorité en une phrase, en français. Codes autorisés : ' + skillCodes() + '.');
+    L.push('Commence maintenant : dis uniquement « Hello, I\'m your examiner. Let\'s begin. » puis lance l\'épreuve.');
+    return L.join('\n\n');
+  }
+  WS.writingPrompt = writingPrompt; WS.speakingPrompt = speakingPrompt;
+
+  /* Lecture tolérante de la dernière ligne C1COACH : on cherche les valeurs plutôt que d'exiger un JSON parfait */
+  function roundHalf(v) { return Math.round(v * 2) / 2; }
+  function codes(str) {
+    var out = [], m = String(str || '').toUpperCase().match(/\b[GV]\d{2}\b/g) || [];
+    m.forEach(function (c) { if (C.skillMap[c] && out.indexOf(c) < 0) out.push(c); });
+    return out;
+  }
+  WS.parseBilan = function (raw, kind) {
+    var txt = String(raw || '').replace(/\u00A0/g, ' ');
+    var at = txt.toUpperCase().lastIndexOf('C1COACH');
+    if (at < 0) return { err: 'nomark' };
+    var tail = txt.slice(at + 7, at + 7 + 2500);
+    var ni = tail.search(/["“”']?\s*note\s*["“”']?\s*[:=]/i), head = ni >= 0 ? tail.slice(0, ni) : tail;
+    var tm = head.match(/["“”']?t["“”']?\s*[:=]\s*["“”']?([WS])\b/i);
+    if (tm && tm[1].toUpperCase() !== kind) return { err: 'kind', got: tm[1].toUpperCase() };
+    var keys = kind === 'W' ? ['WC', 'WA', 'WO', 'WL'] : ['SG', 'SD', 'SI', 'SP'], b = {}, missing = [];
+    keys.forEach(function (k) {
+      var m = head.match(new RegExp('["“”\']?' + k + '["“”\']?\\s*[:=]\\s*["“”\']?(\\d(?:[.,]\\d+)?)', 'i'));
+      var v = m ? parseFloat(m[1].replace(',', '.')) : NaN;
+      if (isNaN(v) || v < 0 || v > 5) { if (!(kind === 'S' && k === 'SP')) missing.push(k); }
+      else b[k] = U.clamp(roundHalf(v), 0, 5);
+    });
+    if (missing.length) return { err: 'missing', missing: missing };
+    var kom = head.match(/["“”']?ko["“”']?\s*[:=]\s*\[([^\]]*)\]/i), okm = head.match(/["“”']?ok["“”']?\s*[:=]\s*\[([^\]]*)\]/i);
+    var note = '';
+    if (ni >= 0) { var nm = tail.slice(ni).match(/note["“”']?\s*[:=]\s*["“”]([\s\S]*?)["“”][\s}\]`]*$/i); if (nm) note = nm[1].replace(/\s+/g, ' ').trim().slice(0, 220); }
+    return { b: b, ko: kom ? codes(kom[1]).slice(0, 8) : [], ok: okm ? codes(okm[1]).slice(0, 3) : [], note: note };
+  };
+
+  function copyToClipboardThen(txt, okMsg) { copyToClipboard(txt, okMsg); }
+  function claudeSteps(makePending, steps, onPaste) {
+    var wrap = h('div', { class: 'steps' });
+    function arm() { var o = makePending(); E.S.pending = o; E.save(); return o; }
+    wrap.appendChild(h('div', { class: 'stp' }, h('b', null, '1'), h('div', { class: 'grow' }, h('div', null, steps[0]),
+      h('button', { type: 'button', class: 'btn', onclick: function () { copyToClipboardThen(arm().prompt, 'Demande copiée.'); } }, 'Copier la demande'))));
+    wrap.appendChild(h('div', { class: 'stp' }, h('b', null, '2'), h('div', { class: 'grow' }, h('div', null, steps[1]),
+      h('a', { class: 'btn', href: CLAUDE_URL, target: '_blank', rel: 'noopener' }, 'Ouvrir Claude'))));
+    wrap.appendChild(h('div', { class: 'stp' }, h('b', null, '3'), h('div', { class: 'grow' }, h('div', null, steps[2]),
+      h('button', { type: 'button', class: 'btn primary', onclick: function () { arm(); onPaste(); } }, 'Coller le bilan'))));
+    return wrap;
+  }
+
+  /* Carte « bilan en attente » pour l'écran Aujourd'hui */
+  WS.pendingCard = function () {
+    var pd = E.S.pending; if (!pd) return null;
+    return h('section', { class: 'card pend' }, h('div', { class: 'kicker' }, 'Bilan de Claude en attente'),
+      h('p', null, (pd.t === 'W' ? 'Écriture' : 'Oral') + ' · ' + (pd.title || pd.id) + '. Colle la réponse de Claude pour l\'enregistrer et mettre à jour tes axes de progrès.'),
+      h('div', { class: 'row gap wrap' },
+        h('button', { type: 'button', class: 'btn primary', onclick: function () { WS.importBilan(); } }, 'Coller le bilan'),
+        h('button', { type: 'button', class: 'btn', onclick: function () { copyToClipboardThen(pd.prompt || '', 'Demande copiée.'); } }, 'Copier la demande'),
+        h('a', { class: 'btn', href: CLAUDE_URL, target: '_blank', rel: 'noopener' }, 'Ouvrir Claude'),
+        h('button', { type: 'button', class: 'btn ghost', onclick: function () { E.S.pending = null; E.save(); V.refresh(); } }, 'Annuler')));
+  };
+
+  WS.importBilan = function () {
+    var pd = E.S.pending; if (!pd) { Run.toast('Aucun bilan en attente.'); return; }
+    var kind = pd.t, o = overlay('writer'), crit = kind === 'W' ? CRIT : SCRIT;
+    var head = h('div', { class: 'runhead' }, h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Fermer', onclick: function () { close(o, function () { V.refresh(); }); }, html: U.icon('close', 20) }), h('div', { class: 'segs' }, h('b', { class: 'ttl' }, 'Bilan de Claude')), h('div'));
+    var stage = h('div', { class: 'runstage' }); o.appendChild(head); o.appendChild(stage);
+    var ta = h('textarea', { class: 'essay', rows: 8, placeholder: 'Colle ici toute la réponse de Claude, jusqu\'à la dernière ligne (celle qui commence par C1COACH)…', spellcheck: 'false' });
+    var msg = h('p', { class: 'mut small' }), result = h('div'), manual = h('div');
+    stage.appendChild(h('div', { class: 'card' }, h('div', { class: 'kicker' }, (kind === 'W' ? 'Écriture' : 'Oral') + ' · ' + (pd.title || pd.id)),
+      h('p', { class: 'mut small' }, 'Dans Claude, touche la réponse pour la sélectionner et copie-la en entier, puis colle-la ci-dessous.'),
+      h('div', { class: 'row gap wrap' },
+        h('button', { type: 'button', class: 'btn', onclick: function () { copyToClipboardThen(pd.prompt || '', 'Demande copiée.'); } }, 'Copier à nouveau la demande'),
+        h('a', { class: 'btn', href: CLAUDE_URL, target: '_blank', rel: 'noopener' }, 'Ouvrir Claude')),
+      ta, msg,
+      h('button', { type: 'button', class: 'btn primary block', onclick: read }, 'Lire le bilan')));
+    stage.appendChild(result); stage.appendChild(manual);
+
+    function bandRows(b) {
+      return h('div', null, crit.filter(function (c) { return b[c[0]] != null; }).map(function (c) {
+        return h('div', { class: 'row between line' }, h('span', null, c[1]), h('b', null, b[c[0]] + ' / 5'));
+      }));
+    }
+    function read() {
+      U.clear(result); U.clear(manual); msg.textContent = '';
+      var r = WS.parseBilan(ta.value, kind);
+      if (r.err) {
+        msg.textContent = r.err === 'nomark' ? 'Je ne trouve pas la ligne finale « C1COACH ». Colle la réponse complète. Si Claude ne l\'a pas écrite, demande-lui : « Ajoute la dernière ligne C1COACH au format demandé. »'
+          : (r.err === 'kind' ? 'Ce bilan est celui d\'un autre type d\'exercice (' + (r.got === 'W' ? 'écriture' : 'oral') + ').' : 'Il manque une note dans la ligne C1COACH : ' + r.missing.join(', ') + '. Demande à Claude de la compléter.');
+        manualEntry(); return;
+      }
+      show(r.b, r.ko, r.ok, r.note);
+    }
+    function show(b0, ko, okc, note) {
+      var b = {}; Object.keys(b0).forEach(function (k) { b[k] = b0[k]; });
+      U.clear(result);
+      var card = h('div', { class: 'card' }, h('div', { class: 'kicker' }, 'Notes de Claude'), bandRows(b));
+      if (ko.length) card.appendChild(h('div', null, h('div', { class: 'kicker', style: { marginTop: '14px' } }, 'Points à retravailler'), h('div', { class: 'chips' }, ko.map(function (id) { return h('span', { class: 'chip' }, C.skillMap[id].fr.split(' (')[0]); }))));
+      if (okc.length) card.appendChild(h('div', null, h('div', { class: 'kicker', style: { marginTop: '14px' } }, 'Points solides'), h('div', { class: 'chips' }, okc.map(function (id) { return h('span', { class: 'chip' }, C.skillMap[id].fr.split(' (')[0]); }))));
+      if (note) card.appendChild(h('p', { class: 'tip' }, h('b', null, 'Priorité : '), note));
+      result.appendChild(card);
+      var saveBtn;
+      if (kind === 'S' && b.SP == null) {
+        var spc = h('div', { class: 'card' }, h('div', { class: 'kicker' }, 'Prononciation : à noter toi-même'),
+          h('p', { class: 'mut small' }, 'Claude travaille sur le texte de ta voix : il ne juge pas ta prononciation. Réécoute-toi si tu t\'es enregistré, sinon sois exigeant.'));
+        spc.appendChild(ratingRow(SCRIT[2], b, function () { saveBtn.disabled = b.SP == null; }));
+        result.appendChild(spc);
+      }
+      saveBtn = h('button', { type: 'button', class: 'btn primary block', disabled: kind === 'S' && b.SP == null, onclick: function () { save(b, ko, okc, note); } }, 'Enregistrer');
+      result.appendChild(h('div', { class: 'actbar' }, saveBtn));
+      result.scrollIntoView({ behavior: 'smooth' });
+    }
+    function manualEntry() {
+      U.clear(manual);
+      var band = {}, card = h('div', { class: 'card' }, h('div', { class: 'kicker' }, 'Ou saisis ses notes à la main'), h('p', { class: 'mut small' }, 'Reporte les notes que Claude t\'a données (0 à 5).'));
+      var btn;
+      crit.forEach(function (c) { card.appendChild(ratingRow(c, band, function () { btn.disabled = Object.keys(band).length < 4; })); });
+      btn = h('button', { type: 'button', class: 'btn primary block', disabled: true, onclick: function () { save(band, [], [], ''); } }, 'Enregistrer');
+      manual.appendChild(card); manual.appendChild(h('div', { class: 'actbar' }, btn));
+    }
+    function save(b, ko, okc, note) {
+      var row = { d: U.today(), id: pd.id, part: pd.part, sec: pd.sec || 0, b: b, src: 'ai', ko: ko, ok: okc, note: note };
+      if (kind === 'W') { row.type = pd.type; row.words = pd.words; }
+      E.logReview(kind, row);
+      E.S.pending = null; if (kind === 'W' && E.S.draft && E.S.draft.id === pd.id) E.S.draft = null; E.save();
+      Run.toast((kind === 'W' ? 'Texte' : 'Oral') + ' enregistré. +' + (kind === 'W' ? 40 : 15) + ' XP');
+      U.clear(stage);
+      var done = h('div', { class: 'card' }, h('div', { class: 'kicker' }, 'Enregistré'), h('p', null, 'Tes notes et tes points faibles sont pris en compte dans ton estimation.'));
+      if (ko.length) {
+        done.appendChild(h('p', { class: 'mut small' }, 'Travaille maintenant le point le plus utile :'));
+        ko.slice(0, 3).forEach(function (id) {
+          done.appendChild(h('div', { class: 'trow', onclick: function () { close(o, function () { V.refresh(); V.drillSkill(id); }); } },
+            h('div', { class: 'grow' }, h('div', null, C.skillMap[id].fr.split(' (')[0]), h('div', { class: 'mut small' }, '10 questions ciblées')), h('span', { class: 'mut', html: U.icon('arrow', 16) })));
+        });
+      }
+      stage.appendChild(done);
+      stage.appendChild(h('div', { class: 'actbar' }, h('button', { type: 'button', class: 'btn block', onclick: function () { close(o, function () { V.refresh(); }); } }, 'Fermer')));
+    }
+  };
 
   /* ---------- Entraînement oral ---------- */
   var SP_PARTS = [
@@ -194,7 +375,7 @@
   ];
   WS.pickSpeaking = function () {
     var sets = C.speaking || {}, body = h('div'), dlg;
-    body.appendChild(h('p', { class: 'mut small' }, 'Parle à voix haute, même seul. Tu peux t\'enregistrer et te réécouter, c\'est la méthode la plus efficace. Pour Part 3 et 4, entraîne-toi avec ton père, un camarade ou un adulte anglophone.'));
+    body.appendChild(h('p', { class: 'mut small' }, 'Le plus efficace : parler à Claude en mode vocal, qui joue l\'examinateur et ton partenaire, puis te corrige. Tu peux aussi t\'entraîner seul avec le minuteur.'));
     SP_PARTS.forEach(function (sp) {
       var n = (sets[sp.id] || []).length;
       body.appendChild(h('div', { class: 'trow', onclick: function () { if (!n) return; dlg.remove(); WS.speak(sp); } },
@@ -235,6 +416,14 @@
     startBtn = h('button', { type: 'button', class: 'btn primary block', onclick: begin }, 'Lancer le chronomètre');
     stage.appendChild(card);
     if (help) stage.appendChild(help);
+    stage.appendChild(h('div', { class: 'card' }, h('div', { class: 'kicker' }, 'Corrigé par Claude (recommandé)'),
+      h('p', { class: 'mut small' }, 'Claude joue l\'examinateur (et ton partenaire en Part 3), puis te donne des notes, tes erreurs et des formulations plus avancées. Sa transcription de ta voix suffit : la prononciation, tu la notes toi-même.'),
+      claudeSteps(function () { return { t: 'S', id: item.id, part: sp.n, title: sp.name, sec: sp.sec + 180, d: U.today(), prompt: speakingPrompt(sp, item) }; }, [
+        'Copie la demande pour Claude.',
+        'Ouvre Claude, colle-la, puis parle-lui en mode vocal (ou dicte avec le micro du clavier). Dis « bilan » quand tu as fini.',
+        'Reviens ici et colle son bilan.'
+      ], function () { stopAll(); close(o, function () { WS.importBilan(); }); })));
+    stage.appendChild(h('div', { class: 'kicker', style: { margin: '18px 4px 0' } }, 'Ou entraîne-toi seul avec le minuteur'));
     if (recSupported) stage.appendChild(h('label', { class: 'chk' }, recChk, h('span', null, 'M\'enregistrer (le son reste sur le téléphone)')));
     stage.appendChild(h('div', { class: 'card center' }, clock));
     stage.appendChild(h('div', { class: 'actbar' }, startBtn));

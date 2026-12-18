@@ -260,3 +260,13 @@ textarea.essay { background: #0f0f11; border: 1px solid var(--line2); border-rad
 
 @media (min-width: 700px) { body { background: #070708; } #app { border-left: 1px solid var(--line); border-right: 1px solid var(--line); background: var(--bg); } .run { border-left: 1px solid var(--line); border-right: 1px solid var(--line); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Correction par Claude */
+.steps { margin: 10px 0 6px; }
+.stp { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); }
+.stp:first-child { border-top: 0; }
+.stp > b { flex: 0 0 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line2); color: var(--tx2); display: flex; align-items: center; justify-content: center; font-size: 13px; margin-top: 1px; }
+.stp .btn { margin-top: 8px; }
+.pend { border-color: var(--line2); }
+.pend .btn.ghost { background: transparent; border-color: transparent; color: var(--mut); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

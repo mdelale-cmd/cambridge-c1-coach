@@ -1,5 +1,5 @@
 /* généré par tools/build.js */
-const CACHE = 'c1coach-20261217.a03ba5';
+const CACHE = 'c1coach-20261218.dde1ee';
 const FILES = [
  "./css/app.css",
  "./icons/apple-touch-icon.png",
